@@ -49,7 +49,8 @@ export class PaymishError extends Error {
         ? sanitize(opts.errors)
         : null;
 
-    // Ensure proper prototype chain in transpiled environments
+    // Ensure proper prototype chain in transpiled environments.
+    // Defensive insurance for older targets/transpilers
     Object.setPrototypeOf(this, new.target.prototype);
   }
 
