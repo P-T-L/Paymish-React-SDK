@@ -1,0 +1,23 @@
+paymish-react/
+├── src/
+│ ├── core/ # Browser-safe adaptation of your TS client/errors/types
+│ │ ├── client.ts # HttpClient with browser-safe UUID fallback (no node:crypto)
+│ │ ├── errors.ts # PaymishError (browser-safe)
+| | |── sanitize.ts
+│ │ └── types.ts # Checkout/ApiResponse types (no secret_key)
+│ ├── components/
+│ │ ├── PaymishProvider.tsx # Context provider (publicKey, environment, baseUrl)
+│ │ ├── InlineCheckoutForm.tsx# Ready-to-use inline form component (optional/convenience)
+│ │ ├── CardNumberInput.tsx # Individual inline field primitives (optional/composable)
+│ │ ├── ExpiryInput.tsx
+│ │ └── CvvInput.tsx
+│ ├── hooks/
+│ │ ├── usePaymish.ts # Access provider context / client
+│ │ └── useInlinePayment.ts # State, field validation, formatting & payment submission
+│ ├── utils/
+│ │ └── cardFormat.ts # Card formatting / Luhn or basic input helpers
+│ ├── types.ts # React-specific props, field states, hook types
+│ └── index.ts # Public exports
+├── package.json
+├── tsconfig.json
+└── README.md
