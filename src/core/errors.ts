@@ -1,3 +1,4 @@
+// errors.ts
 import { sanitize } from "./sanitize.js";
 
 export interface PaymishErrorOptions {
@@ -47,6 +48,11 @@ export class PaymishError extends Error {
     this.errors =
       opts.errors !== undefined && opts.errors !== null
         ? sanitize(opts.errors)
+        : null;
+
+    this.requestData =
+      opts.requestData !== undefined && opts.requestData !== null
+        ? sanitize(opts.requestData)
         : null;
 
     // Ensure proper prototype chain in transpiled environments.

@@ -1,3 +1,4 @@
+// client.ts
 import { PaymishError } from "./errors.js";
 
 export type HttpMethod =
@@ -27,6 +28,8 @@ export interface ApiResponsePayload {
   message?: string;
   data?: unknown;
   errors?: unknown;
+  requestId?: string;
+  request_id?: string;
   [key: string]: unknown;
 }
 
@@ -38,6 +41,28 @@ function generateIdempotencyKey(): string {
     return `sdk_auto_${globalThis.crypto.randomUUID()}`;
   }
   return `sdk_auto_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function createTimeoutSignal(timeoutMs: number): {
+  signal: AbortSignal;
+  cleanup: () => void;
+} {
+  if (
+    typeof AbortSignal !== "undefined" &&
+    typeof AbortSignal.timeout === "function"
+  ) {
+    return {
+      signal: AbortSignal.timeout(timeoutMs),
+      cleanup: () => {},
+    };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return {
+    signal: controller.signal,
+    cleanup: () => clearTimeout(timer),
+  };
 }
 
 export class HttpClient {
@@ -86,8 +111,24 @@ export class HttpClient {
     }
   }
 
+  private _buildUrl(endpoint: string): string {
+    const normalizedEndpoint = endpoint.startsWith("/")
+      ? endpoint
+      : `/${endpoint}`;
+    return `${this.baseUrl}${normalizedEndpoint}`;
+  }
+
   private _sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  private async _waitForRetry(attempt: number): Promise<boolean> {
+    if (attempt > this.maxRetries) {
+      return false;
+    }
+    const delay = this.retryDelayMs * Math.pow(2, attempt - 1);
+    await this._sleep(delay);
+    return true;
   }
 
   public async request<T = ApiResponsePayload>(
@@ -97,7 +138,7 @@ export class HttpClient {
     options: RequestOptions | Record<string, string> = {},
     customTimeout: number | null = null,
   ): Promise<T> {
-    const url = `${this.baseUrl}${endpoint}`;
+    const url = this._buildUrl(endpoint);
 
     const optionsObj = (options || {}) as RequestOptions;
     const isPlainHeadersObj =
@@ -129,11 +170,13 @@ export class HttpClient {
       (isStateChanging ? generateIdempotencyKey() : null);
     const isFormData =
       typeof FormData !== "undefined" && body instanceof FormData;
+
     const finalHeaders: Record<string, string> = {
       ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...requestHeaders,
     };
 
+    delete finalHeaders["idempotency-key"];
     if (idempotencyKey) {
       finalHeaders["Idempotency-Key"] = idempotencyKey;
     }
@@ -142,10 +185,12 @@ export class HttpClient {
 
     while (attempt <= this.maxRetries) {
       attempt++;
+
+      const { signal, cleanup } = createTimeoutSignal(timeoutMs);
       const config: RequestInit = {
         method,
         headers: finalHeaders,
-        signal: AbortSignal.timeout(timeoutMs),
+        signal,
       };
 
       if (body !== null && body !== undefined) {
@@ -156,35 +201,70 @@ export class HttpClient {
 
       try {
         const response = await fetch(url, config);
+        const requestId =
+          response.headers?.get?.("x-request-id") ||
+          response.headers?.get?.("request-id") ||
+          undefined;
+
         const contentType = response.headers?.get?.("content-type") || "";
         const isJson = contentType.includes("application/json");
 
         let data: ApiResponsePayload;
 
         if (isJson) {
-          data = (await response.json()) as ApiResponsePayload;
+          const rawText = await response.text();
+          try {
+            data = rawText ? (JSON.parse(rawText) as ApiResponsePayload) : {};
+          } catch (parseError) {
+            if (response.status >= 500 && (await this._waitForRetry(attempt))) {
+              continue;
+            }
+
+            throw new PaymishError(
+              `Invalid JSON response received from server (${response.status} ${response.statusText})`,
+              response.status,
+              {
+                errors: {
+                  parseError: true,
+                  rawResponseBody: rawText.slice(0, 500),
+                },
+                requestData: body,
+                code: "INVALID_JSON",
+                requestId,
+                cause: parseError,
+              },
+            );
+          }
         } else {
           const rawText = await response.text();
 
-          if (response.status >= 500 && attempt <= this.maxRetries) {
-            const delay = this.retryDelayMs * Math.pow(2, attempt - 1);
-            await this._sleep(delay);
+          if (response.status >= 500 && (await this._waitForRetry(attempt))) {
             continue;
           }
 
           throw new PaymishError(
             `HTML or Non-JSON response received from server (${response.status} ${response.statusText})`,
             response.status,
-            { rawResponseBody: rawText.slice(0, 500) },
-            body,
+            {
+              errors: { rawResponseBody: rawText.slice(0, 500) },
+              requestData: body,
+              code: "NON_JSON_RESPONSE",
+              requestId,
+            },
           );
         }
 
-        if (response.status >= 500 && attempt <= this.maxRetries) {
-          const delay = this.retryDelayMs * Math.pow(2, attempt - 1);
-          await this._sleep(delay);
+        if (response.status >= 500 && (await this._waitForRetry(attempt))) {
           continue;
         }
+
+        const resolvedRequestId =
+          requestId ??
+          (typeof data.requestId === "string"
+            ? data.requestId
+            : typeof data.request_id === "string"
+              ? data.request_id
+              : undefined);
 
         if (!response.ok || data.status === "error") {
           throw new PaymishError(
@@ -192,20 +272,30 @@ export class HttpClient {
               ? data.message
               : "An error occurred during the request",
             response.status,
-            data.errors ?? null,
-            body,
+            {
+              errors: data.errors ?? null,
+              requestData: body,
+              code: `HTTP_${response.status}`,
+              requestId: resolvedRequestId,
+            },
           );
         }
 
         return data as T;
       } catch (error) {
+        if (error instanceof PaymishError) {
+          throw error;
+        }
+
         const err = error as { name?: string };
         const isTimeout =
           err?.name === "TimeoutError" || err?.name === "AbortError";
+        const isNetworkError = !isTimeout && error instanceof TypeError;
 
-        if (isTimeout && attempt <= this.maxRetries) {
-          const delay = this.retryDelayMs * Math.pow(2, attempt - 1);
-          await this._sleep(delay);
+        if (
+          (isTimeout || isNetworkError) &&
+          (await this._waitForRetry(attempt))
+        ) {
           continue;
         }
 
@@ -213,20 +303,47 @@ export class HttpClient {
           throw new PaymishError(
             `Request timed out after ${timeoutMs} ms`,
             408,
-            { timeout: true },
-            body,
+            {
+              errors: { timeout: true },
+              requestData: body,
+              code: "TIMEOUT",
+              cause: error,
+            },
           );
         }
 
-        throw error;
+        if (isNetworkError) {
+          throw new PaymishError("Network request failed", 0, {
+            errors: { networkError: true },
+            requestData: body,
+            code: "NETWORK_ERROR",
+            cause: error,
+          });
+        }
+
+        throw new PaymishError(
+          error instanceof Error ? error.message : "Unexpected request error",
+          0,
+          {
+            errors: null,
+            requestData: body,
+            code: "UNKNOWN_ERROR",
+            cause: error,
+          },
+        );
+      } finally {
+        cleanup();
       }
     }
 
     throw new PaymishError(
       `Request failed after ${this.maxRetries + 1} attempts`,
       500,
-      null,
-      body,
+      {
+        errors: null,
+        requestData: body,
+        code: "MAX_RETRIES_EXCEEDED",
+      },
     );
   }
 }
