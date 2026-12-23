@@ -1,4 +1,3 @@
-// client.ts
 import { PaymishError } from "./errors.js";
 
 export type HttpMethod =

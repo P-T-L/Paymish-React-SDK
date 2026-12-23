@@ -1,4 +1,3 @@
-// errors.ts
 import { sanitize } from "./sanitize.js";
 
 export interface PaymishErrorOptions {
