@@ -1,0 +1,12 @@
+{
+  "name": "paymish-react",
+  "version": "0.1.0",
+  "type": "module",
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "react": "^19.3.1"
+  }
+}
