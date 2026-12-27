@@ -160,7 +160,7 @@ Mount these routes on your server so `PAYMISH_SECRET_KEY` stays in server enviro
 
 ```ts
 import express from "express";
-import { Paymish } from "paymish-typescript-sdk";
+import { Paymish } from "@paymish/typescript-sdk";
 const router = express.Router();
 const authHeaders = {
   Authorization: `Bearer ${process.env.PAYMISH_SECRET_KEY!}`,
