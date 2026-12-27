@@ -86,7 +86,7 @@ export function PayButton({ email, amount }: { email: string; amount: number }) 
 
 ### 3. Display DVA details & poll verification
 
-````tsx
+```tsx
 import { useState } from "react";
 import {
   DvaDetails,
@@ -122,11 +122,38 @@ export function BankTransferCheckout({
     maxPolls: 24,
     onVerifyRequest: async (reference) => {
       const res = await fetch(
-        `/api/paymish/transactions/${encodeURIComponent(reference)}/verify`, ); return res.json(); }, onStatusChange: (status, record) => { console.log("Transaction status:", status, record.reference); }, });  return ( <div> <button type="button" disabled={checkout.isLoading} onClick={() => void checkout.initializeDva({ email, amount })} > {checkout.isLoading ? "Generating account..." : "Generate transfer account"} </button>  {dvaData && ( <DvaDetails data="{dvaData}" onVerifyClick="{(reference)"> void verification.verify(reference)} /> )}  {verification.isPolling && <p>Checking for transfer confirmation...</p>} {verification.transaction && ( <p>Status: {verification.transaction.status}</p> )} </div> ); } ```  ## Backend Proxy Example (Express + Node.js + Paymish TypeScript SDK)  Mount these routes on your server so `PAYMISH_SECRET_KEY` stays in server environment variables. Because `HttpClient` in the TypeScript SDK does not inject auth headers automatically, pass your auth header via `RequestOptions.headers` (confirm with your backend/API gateway whether it expects `Authorization: Bearer ...` or another scheme such as `x-api-key`).  ```ts import express from "express"; import { Paymish } from "paymish-typescript-sdk";  const router = express.Router();  const authHeaders = { Authorization: `Bearer ${process.env.PAYMISH_SECRET_KEY!}`,
+        `/api/paymish/transactions/${encodeURIComponent(reference)}/verify`
+      );
+      return res.json();
+    },
+    onStatusChange: (status, record) => { console.log("Transaction status:", status, record.reference); },
+  });
+  return (
+    <div>
+      <button type="button" disabled={checkout.isLoading} onClick={() => void checkout.initializeDva({ email, amount })} > {checkout.isLoading ? "Generating account..." : "Generate transfer account"}
+      </button>
+      {dvaData && ( <DvaDetails data="{dvaData}" onVerifyClick="{(reference)"> void verification.verify(reference)} /> )}  {verification.isPolling && <p>Checking for transfer confirmation...</p>} {verification.transaction && ( <p>Status: {verification.transaction.status}</p> )}
+    </div>
+  );
+}
+```
+
+## Backend Proxy Example (Express + Node.js + Paymish TypeScript SDK)
+
+Mount these routes on your server so `PAYMISH_SECRET_KEY` stays in server environment variables. Because `HttpClient` in the TypeScript SDK does not inject auth headers automatically, pass your auth header via `RequestOptions.headers` (confirm with your backend/API gateway whether it expects `Authorization: Bearer ...` or another scheme such as `x-api-key`).
+
+```ts
+import express from "express";
+import { Paymish } from "paymish-typescript-sdk";
+const router = express.Router();
+const authHeaders = {
+  Authorization: `Bearer ${process.env.PAYMISH_SECRET_KEY!}`,
 };
 
 const paymish = new Paymish({
-  baseUrl: process.env.PAYMISH_BASE_URL ?? "[https://api.paymish.com](https://api.paymish.com)",
+  baseUrl:
+    process.env.PAYMISH_BASE_URL ??
+    "[https://api.paymish.com](https://api.paymish.com)",
   timeout: 10000,
   maxRetries: 3,
   retryDelayMs: 500,
@@ -193,7 +220,7 @@ router.get("/api/paymish/banks", async (req, res) => {
 });
 
 export default router;
-````
+```
 
 ## API Reference
 
@@ -231,3 +258,7 @@ export default router;
 ## License
 
 This project is licensed under the [ISC](https://www.isc.org/) License.
+
+```
+
+```
