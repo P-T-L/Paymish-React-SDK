@@ -130,9 +130,25 @@ export function BankTransferCheckout({
   });
   return (
     <div>
-      <button type="button" disabled={checkout.isLoading} onClick={() => void checkout.initializeDva({ email, amount })} > {checkout.isLoading ? "Generating account..." : "Generate transfer account"}
+      <button
+        type="button"
+        disabled={checkout.isLoading}
+        onClick={() => void checkout.initializeDva({ email, amount })}
+      >
+        {checkout.isLoading ? "Generating account..." : "Generate transfer account"}
       </button>
-      {dvaData && ( <DvaDetails data="{dvaData}" onVerifyClick="{(reference)"> void verification.verify(reference)} /> )}  {verification.isPolling && <p>Checking for transfer confirmation...</p>} {verification.transaction && ( <p>Status: {verification.transaction.status}</p> )}
+      {dvaData && (
+        <DvaDetails
+            data={dvaData}
+            onVerifyClick={(reference) => {
+            void verification.verify(reference);
+            }}
+        />
+      )}
+      {verification.isPolling && <p>Checking for transfer confirmation...</p>}
+      {verification.transaction && (
+        <p>Status: {verification.transaction.status}</p>
+      )}
     </div>
   );
 }
