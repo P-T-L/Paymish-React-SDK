@@ -2,17 +2,11 @@
 export { PaymishProvider, usePaymish } from "./components/PaymishProvider.js";
 
 // Components
-export {
-  CheckoutButton,
-  type CheckoutButtonProxyProps,
-} from "./components/CheckoutButton.js";
+export { CheckoutButton, type CheckoutButtonProxyProps } from "./components/CheckoutButton.js";
 export { DvaDetails } from "./components/DvaDetails.js";
 
 // Hooks
-export {
-  useCheckout,
-  type UseCheckoutProxyOptions,
-} from "./hooks/useCheckout.js";
+export { useCheckout, type UseCheckoutProxyOptions } from "./hooks/useCheckout.js";
 export {
   useVerifyTransaction,
   type UseVerifyTransactionProxyOptions,
@@ -20,11 +14,7 @@ export {
 export { useBanks, type UseBanksProxyOptions } from "./hooks/useBanks.js";
 
 // Errors
-export {
-  PaymishError,
-  isPaymishError,
-  type PaymishErrorOptions,
-} from "./core/errors.js";
+export { PaymishError, isPaymishError, type PaymishErrorOptions } from "./core/errors.js";
 
 // Core Types
 export type {

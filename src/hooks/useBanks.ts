@@ -13,9 +13,7 @@ export interface UseBanksProxyOptions {
    * `GET /api/transaction-service/external/v1/bank-list` endpoint
    * using your secret key (`sk_*`).
    */
-  onFetchBanksRequest?: (
-    options?: RequestOptions,
-  ) => Promise<ApiResponse<BankItem[]>>;
+  onFetchBanksRequest?: (options?: RequestOptions) => Promise<ApiResponse<BankItem[]>>;
 
   /**
    * Whether to automatically call `refresh()` on mount.
@@ -38,20 +36,16 @@ function toPaymishError(error: unknown): PaymishError {
     return error;
   }
 
-  return new PaymishError(
-    error instanceof Error ? error.message : "Failed to fetch banks.",
-    0,
-    {
-      errors: null,
-      code: "FETCH_BANKS_ERROR",
-      cause: error,
-    },
-  );
+  return new PaymishError(error instanceof Error ? error.message : "Failed to fetch banks.", 0, {
+    errors: null,
+    code: "FETCH_BANKS_ERROR",
+    cause: error,
+  });
 }
 
 function mergeRequestOptions(
   baseOptions: RequestOptions | undefined,
-  callOptions: RequestOptions | undefined,
+  callOptions: RequestOptions | undefined
 ): RequestOptions | undefined {
   if (!baseOptions && !callOptions) {
     return undefined;
@@ -67,9 +61,7 @@ function mergeRequestOptions(
   };
 }
 
-export function useBanks(
-  hookOptions: UseBanksProxyOptions = {},
-): UseBanksReturn {
+export function useBanks(hookOptions: UseBanksProxyOptions = {}): UseBanksReturn {
   // Ensure the hook is called within PaymishProvider
   usePaymish();
 
@@ -103,14 +95,11 @@ export function useBanks(
             {
               errors: null,
               code: "MISSING_PROXY_HANDLER",
-            },
+            }
           );
         }
 
-        const mergedOptions = mergeRequestOptions(
-          defaultRequestOptions,
-          callOptions,
-        );
+        const mergedOptions = mergeRequestOptions(defaultRequestOptions, callOptions);
 
         const response = await onFetchBanksRequest(mergedOptions);
 
@@ -136,7 +125,7 @@ export function useBanks(
         return [];
       }
     },
-    [defaultRequestOptions, onError, onFetchBanksRequest, onSuccess],
+    [defaultRequestOptions, onError, onFetchBanksRequest, onSuccess]
   );
 
   useEffect(() => {
@@ -153,6 +142,6 @@ export function useBanks(
       banks,
       refresh,
     }),
-    [banks, error, refresh, status],
+    [banks, error, refresh, status]
   );
 }

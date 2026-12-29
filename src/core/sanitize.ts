@@ -26,7 +26,7 @@ export function sanitize<T>(data: T): T {
   if (typeof data === "string") {
     const redacted = data.replace(
       /(sk_[a-zA-Z0-9_]+|eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+)/g,
-      "[REDACTED]",
+      "[REDACTED]"
     );
     return redacted as unknown as T;
   }
@@ -42,13 +42,10 @@ export function sanitize<T>(data: T): T {
   const sanitized: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
     const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, "");
-    const isSensitive = SENSITIVE_KEYS.some((sensitiveKey) =>
-      normalizedKey.includes(sensitiveKey),
-    );
+    const isSensitive = SENSITIVE_KEYS.some((sensitiveKey) => normalizedKey.includes(sensitiveKey));
 
     if (isSensitive && typeof value === "string") {
-      sanitized[key] =
-        value.length > 8 ? `${value.slice(0, 4)}***[REDACTED]` : "[REDACTED]";
+      sanitized[key] = value.length > 8 ? `${value.slice(0, 4)}***[REDACTED]` : "[REDACTED]";
     } else if (isSensitive && typeof value === "number") {
       sanitized[key] = "[REDACTED]";
     } else if (typeof value === "object" && value !== null) {

@@ -9,11 +9,7 @@ import type {
   InitializeDvaPayload,
   InitializeTransactionPayload,
 } from "../core/types.js";
-import type {
-  AsyncStatus,
-  UseCheckoutOptions,
-  UseCheckoutReturn,
-} from "../types.js";
+import type { AsyncStatus, UseCheckoutOptions, UseCheckoutReturn } from "../types.js";
 
 export interface UseCheckoutProxyOptions extends UseCheckoutOptions {
   /**
@@ -24,9 +20,9 @@ export interface UseCheckoutProxyOptions extends UseCheckoutOptions {
    */
   onInitializeRequest?: (
     payload: InitializeTransactionPayload,
-    options?: RequestOptions,
+    options?: RequestOptions
   ) => Promise<ApiResponse<InitializedCheckoutData>>;
-  
+
   /**
    * Required when calling `initializeDva`.
    * Forward the payload to your backend, which calls Paymish's
@@ -35,7 +31,7 @@ export interface UseCheckoutProxyOptions extends UseCheckoutOptions {
    */
   onInitializeDvaRequest?: (
     payload: InitializeDvaPayload,
-    options?: RequestOptions,
+    options?: RequestOptions
   ) => Promise<ApiResponse<InitializedCheckoutData>>;
 }
 
@@ -51,13 +47,13 @@ function toPaymishError(error: unknown): PaymishError {
       errors: null,
       code: "CHECKOUT_INITIALIZE_ERROR",
       cause: error,
-    },
+    }
   );
 }
 
 function mergeRequestOptions(
   baseOptions: RequestOptions | undefined,
-  callOptions: RequestOptions | undefined,
+  callOptions: RequestOptions | undefined
 ): RequestOptions | undefined {
   if (!baseOptions && !callOptions) {
     return undefined;
@@ -75,14 +71,9 @@ function mergeRequestOptions(
 
 function validatePayload(
   payload: InitializeTransactionPayload | InitializeDvaPayload,
-  label: string,
+  label: string
 ): void {
-  if (
-    !payload ||
-    !payload.email ||
-    payload.amount === undefined ||
-    payload.amount === null
-  ) {
+  if (!payload || !payload.email || payload.amount === undefined || payload.amount === null) {
     throw new PaymishError(
       `Invalid payload: 'email' and 'amount' are required to initialize a ${label}.`,
       400,
@@ -90,14 +81,12 @@ function validatePayload(
         errors: null,
         requestData: payload,
         code: "INVALID_PAYLOAD",
-      },
+      }
     );
   }
 }
 
-export function useCheckout(
-  hookOptions: UseCheckoutProxyOptions = {},
-): UseCheckoutReturn {
+export function useCheckout(hookOptions: UseCheckoutProxyOptions = {}): UseCheckoutReturn {
   const { defaultCurrency } = usePaymish();
 
   const {
@@ -110,24 +99,21 @@ export function useCheckout(
 
   const [status, setStatus] = useState<AsyncStatus>("idle");
   const [error, setError] = useState<PaymishError | null>(null);
-  const [checkoutData, setCheckoutData] =
-    useState<InitializedCheckoutData | null>(null);
+  const [checkoutData, setCheckoutData] = useState<InitializedCheckoutData | null>(null);
 
   // Track latest request to prevent stale responses from overwriting newer state
   const requestIdRef = useRef(0);
 
   const runInitialization = useCallback(
-    async <
-      TPayload extends InitializeTransactionPayload | InitializeDvaPayload,
-    >(
+    async <TPayload extends InitializeTransactionPayload | InitializeDvaPayload>(
       label: string,
       handlerName: "onInitializeRequest" | "onInitializeDvaRequest",
       payload: TPayload,
       callOptions: RequestOptions | undefined,
       handler?: (
         p: TPayload,
-        opts?: RequestOptions,
-      ) => Promise<ApiResponse<InitializedCheckoutData>>,
+        opts?: RequestOptions
+      ) => Promise<ApiResponse<InitializedCheckoutData>>
     ): Promise<InitializedCheckoutData | null> => {
       const currentRequestId = ++requestIdRef.current;
 
@@ -143,7 +129,7 @@ export function useCheckout(
               errors: null,
               requestData: payload,
               code: "MISSING_PROXY_HANDLER",
-            },
+            }
           );
         }
 
@@ -154,10 +140,7 @@ export function useCheckout(
             ? { ...payload, currency: defaultCurrency }
             : payload;
 
-        const mergedOptions = mergeRequestOptions(
-          defaultRequestOptions,
-          callOptions,
-        );
+        const mergedOptions = mergeRequestOptions(defaultRequestOptions, callOptions);
 
         const response = await handler(resolvedPayload, mergedOptions);
 
@@ -186,7 +169,7 @@ export function useCheckout(
         return null;
       }
     },
-    [defaultCurrency, defaultRequestOptions, onError, onInitialized],
+    [defaultCurrency, defaultRequestOptions, onError, onInitialized]
   );
 
   const initializeCheckout = useCallback(
@@ -196,9 +179,9 @@ export function useCheckout(
         "onInitializeRequest",
         payload,
         options,
-        onInitializeRequest,
+        onInitializeRequest
       ),
-    [onInitializeRequest, runInitialization],
+    [onInitializeRequest, runInitialization]
   );
 
   const initializeDva = useCallback(
@@ -208,9 +191,9 @@ export function useCheckout(
         "onInitializeDvaRequest",
         payload,
         options,
-        onInitializeDvaRequest,
+        onInitializeDvaRequest
       ),
-    [onInitializeDvaRequest, runInitialization],
+    [onInitializeDvaRequest, runInitialization]
   );
 
   const reset = useCallback(() => {
@@ -230,6 +213,6 @@ export function useCheckout(
       initializeDva,
       reset,
     }),
-    [checkoutData, error, initializeCheckout, initializeDva, reset, status],
+    [checkoutData, error, initializeCheckout, initializeDva, reset, status]
   );
 }

@@ -1,12 +1,6 @@
 import { PaymishError } from "./errors.js";
 
-export type HttpMethod =
-  | "GET"
-  | "POST"
-  | "PUT"
-  | "PATCH"
-  | "DELETE"
-  | (string & {});
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | (string & {});
 
 export interface RequestOptions {
   headers?: Record<string, string>;
@@ -46,10 +40,7 @@ function createTimeoutSignal(timeoutMs: number): {
   signal: AbortSignal;
   cleanup: () => void;
 } {
-  if (
-    typeof AbortSignal !== "undefined" &&
-    typeof AbortSignal.timeout === "function"
-  ) {
+  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
     return {
       signal: AbortSignal.timeout(timeoutMs),
       cleanup: () => {},
@@ -88,7 +79,7 @@ export class HttpClient {
 
       if (!["http:", "https:"].includes(parsedUrl.protocol)) {
         throw new Error(
-          `Invalid baseUrl protocol "${parsedUrl.protocol}". Only "http:" and "https:" are allowed.`,
+          `Invalid baseUrl protocol "${parsedUrl.protocol}". Only "http:" and "https:" are allowed.`
         );
       }
 
@@ -103,17 +94,14 @@ export class HttpClient {
         throw error;
       }
 
-      throw new Error(
-        `Invalid baseUrl provided: "${urlString}". Must be a valid URL.`,
-        { cause: error },
-      );
+      throw new Error(`Invalid baseUrl provided: "${urlString}". Must be a valid URL.`, {
+        cause: error,
+      });
     }
   }
 
   private _buildUrl(endpoint: string): string {
-    const normalizedEndpoint = endpoint.startsWith("/")
-      ? endpoint
-      : `/${endpoint}`;
+    const normalizedEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
     return `${this.baseUrl}${normalizedEndpoint}`;
   }
 
@@ -135,15 +123,13 @@ export class HttpClient {
     endpoint: string,
     body: unknown = null,
     options: RequestOptions | Record<string, string> = {},
-    customTimeout: number | null = null,
+    customTimeout: number | null = null
   ): Promise<T> {
     const url = this._buildUrl(endpoint);
 
     const optionsObj = (options || {}) as RequestOptions;
     const isPlainHeadersObj =
-      !optionsObj.idempotencyKey &&
-      !optionsObj.headers &&
-      !optionsObj.customTimeout;
+      !optionsObj.idempotencyKey && !optionsObj.headers && !optionsObj.customTimeout;
 
     const rawHeaders: Record<string, unknown> = isPlainHeadersObj
       ? { ...(optionsObj as Record<string, unknown>) }
@@ -161,14 +147,10 @@ export class HttpClient {
       optionsObj.idempotencyKey ||
       requestHeaders["Idempotency-Key"] ||
       requestHeaders["idempotency-key"];
-    const isStateChanging = ["POST", "PUT", "PATCH"].includes(
-      method.toUpperCase(),
-    );
+    const isStateChanging = ["POST", "PUT", "PATCH"].includes(method.toUpperCase());
     const idempotencyKey =
-      explicitIdempotencyKey ||
-      (isStateChanging ? generateIdempotencyKey() : null);
-    const isFormData =
-      typeof FormData !== "undefined" && body instanceof FormData;
+      explicitIdempotencyKey || (isStateChanging ? generateIdempotencyKey() : null);
+    const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
 
     const finalHeaders: Record<string, string> = {
       ...(isFormData ? {} : { "Content-Type": "application/json" }),
@@ -231,7 +213,7 @@ export class HttpClient {
                 code: "INVALID_JSON",
                 requestId,
                 cause: parseError,
-              },
+              }
             );
           }
         } else {
@@ -249,7 +231,7 @@ export class HttpClient {
               requestData: body,
               code: "NON_JSON_RESPONSE",
               requestId,
-            },
+            }
           );
         }
 
@@ -276,7 +258,7 @@ export class HttpClient {
               requestData: body,
               code: `HTTP_${response.status}`,
               requestId: resolvedRequestId,
-            },
+            }
           );
         }
 
@@ -287,28 +269,20 @@ export class HttpClient {
         }
 
         const err = error as { name?: string };
-        const isTimeout =
-          err?.name === "TimeoutError" || err?.name === "AbortError";
+        const isTimeout = err?.name === "TimeoutError" || err?.name === "AbortError";
         const isNetworkError = !isTimeout && error instanceof TypeError;
 
-        if (
-          (isTimeout || isNetworkError) &&
-          (await this._waitForRetry(attempt))
-        ) {
+        if ((isTimeout || isNetworkError) && (await this._waitForRetry(attempt))) {
           continue;
         }
 
         if (isTimeout) {
-          throw new PaymishError(
-            `Request timed out after ${timeoutMs} ms`,
-            408,
-            {
-              errors: { timeout: true },
-              requestData: body,
-              code: "TIMEOUT",
-              cause: error,
-            },
-          );
+          throw new PaymishError(`Request timed out after ${timeoutMs} ms`, 408, {
+            errors: { timeout: true },
+            requestData: body,
+            code: "TIMEOUT",
+            cause: error,
+          });
         }
 
         if (isNetworkError) {
@@ -328,21 +302,17 @@ export class HttpClient {
             requestData: body,
             code: "UNKNOWN_ERROR",
             cause: error,
-          },
+          }
         );
       } finally {
         cleanup();
       }
     }
 
-    throw new PaymishError(
-      `Request failed after ${this.maxRetries + 1} attempts`,
-      500,
-      {
-        errors: null,
-        requestData: body,
-        code: "MAX_RETRIES_EXCEEDED",
-      },
-    );
+    throw new PaymishError(`Request failed after ${this.maxRetries + 1} attempts`, 500, {
+      errors: null,
+      requestData: body,
+      code: "MAX_RETRIES_EXCEEDED",
+    });
   }
 }

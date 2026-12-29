@@ -167,9 +167,7 @@ const authHeaders = {
 };
 
 const paymish = new Paymish({
-  baseUrl:
-    process.env.PAYMISH_BASE_URL ??
-    "[https://api.paymish.com](https://api.paymish.com)",
+  baseUrl: process.env.PAYMISH_BASE_URL ?? "[https://api.paymish.com](https://api.paymish.com)",
   timeout: 10000,
   maxRetries: 3,
   retryDelayMs: 500,
@@ -180,12 +178,11 @@ router.post("/api/paymish/checkout/initialize", async (req, res) => {
     const { email, amount, currency, reference, metadata } = req.body ?? {};
     const result = await paymish.initializeCheckout.initializeTransaction(
       { email, amount, currency, reference, metadata },
-      { headers: authHeaders },
+      { headers: authHeaders }
     );
     res.status(200).json(result);
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Failed to initialize checkout";
+    const message = error instanceof Error ? error.message : "Failed to initialize checkout";
     res.status(502).json({ status: "error", message });
   }
 });
@@ -195,42 +192,36 @@ router.post("/api/paymish/checkout/dva", async (req, res) => {
     const { email, amount, currency, reference, metadata } = req.body ?? {};
     const result = await paymish.initializeCheckout.initializeDva(
       { email, amount, currency, reference, metadata },
-      { headers: authHeaders },
+      { headers: authHeaders }
     );
     res.status(200).json(result);
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Failed to initialize DVA";
+    const message = error instanceof Error ? error.message : "Failed to initialize DVA";
     res.status(502).json({ status: "error", message });
   }
 });
 
 router.get("/api/paymish/transactions/:reference/verify", async (req, res) => {
   try {
-    const result = await paymish.transactions.verifyTransaction(
-      req.params.reference,
-      { headers: authHeaders },
-    );
+    const result = await paymish.transactions.verifyTransaction(req.params.reference, {
+      headers: authHeaders,
+    });
     res.status(200).json(result);
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Failed to verify transaction";
+    const message = error instanceof Error ? error.message : "Failed to verify transaction";
     res.status(502).json({ status: "error", message });
   }
 });
 
 router.get("/api/paymish/banks", async (req, res) => {
   try {
-    const isLive =
-      typeof req.query.isLive === "string" ? req.query.isLive : undefined;
-    const result = await paymish.transaction.getBankList(
-      isLive !== undefined ? { isLive } : {},
-      { headers: authHeaders },
-    );
+    const isLive = typeof req.query.isLive === "string" ? req.query.isLive : undefined;
+    const result = await paymish.transaction.getBankList(isLive !== undefined ? { isLive } : {}, {
+      headers: authHeaders,
+    });
     res.status(200).json(result);
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Failed to fetch banks";
+    const message = error instanceof Error ? error.message : "Failed to fetch banks";
     res.status(502).json({ status: "error", message });
   }
 });

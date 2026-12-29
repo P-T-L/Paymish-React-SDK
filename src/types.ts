@@ -50,14 +50,12 @@ export interface CheckoutFormValues {
   metadata?: Record<string, unknown>;
 }
 
-export type CheckoutFormErrors = Partial<
-  Record<keyof CheckoutFormValues, string>
->;
+export type CheckoutFormErrors = Partial<Record<keyof CheckoutFormValues, string>>;
 
 export interface CheckoutCallbacks {
   onInitialized?: (
     data: InitializedCheckoutData,
-    response: ApiResponse<InitializedCheckoutData>,
+    response: ApiResponse<InitializedCheckoutData>
   ) => void;
   onSuccess?: (transaction: TransactionVerificationRecord) => void;
   onClose?: () => void;
@@ -76,11 +74,11 @@ export interface UseCheckoutReturn {
   checkoutData: InitializedCheckoutData | null;
   initializeCheckout: (
     payload: InitializeTransactionPayload,
-    options?: RequestOptions,
+    options?: RequestOptions
   ) => Promise<InitializedCheckoutData | null>;
   initializeDva: (
     payload: InitializeDvaPayload,
-    options?: RequestOptions,
+    options?: RequestOptions
   ) => Promise<InitializedCheckoutData | null>;
   reset: () => void;
 }
@@ -91,10 +89,7 @@ export interface UseVerifyTransactionOptions {
   maxPolls?: number;
   terminalStatuses?: TransactionStatus[];
   requestOptions?: RequestOptions;
-  onStatusChange?: (
-    status: TransactionStatus,
-    record: TransactionVerificationRecord,
-  ) => void;
+  onStatusChange?: (status: TransactionStatus, record: TransactionVerificationRecord) => void;
   onError?: (error: PaymishError) => void;
 }
 
@@ -106,7 +101,7 @@ export interface UseVerifyTransactionReturn {
   transaction: TransactionVerificationRecord | null;
   verify: (
     reference: string,
-    options?: RequestOptions,
+    options?: RequestOptions
   ) => Promise<TransactionVerificationRecord | null>;
   stopPolling: () => void;
   reset: () => void;

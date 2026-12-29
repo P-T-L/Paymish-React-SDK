@@ -20,7 +20,7 @@ export class PaymishError extends Error {
     message: string,
     statusCode: number,
     errorsOrOptions: unknown = null,
-    requestData: unknown = null,
+    requestData: unknown = null
   ) {
     const isOptionsBag =
       typeof errorsOrOptions === "object" &&
@@ -35,19 +35,13 @@ export class PaymishError extends Error {
       ? (errorsOrOptions as PaymishErrorOptions)
       : { errors: errorsOrOptions, requestData };
 
-    super(
-      message,
-      opts.cause !== undefined ? { cause: opts.cause } : undefined,
-    );
+    super(message, opts.cause !== undefined ? { cause: opts.cause } : undefined);
 
     this.statusCode = statusCode;
     this.code = opts.code;
     this.requestId = opts.requestId;
 
-    this.errors =
-      opts.errors !== undefined && opts.errors !== null
-        ? sanitize(opts.errors)
-        : null;
+    this.errors = opts.errors !== undefined && opts.errors !== null ? sanitize(opts.errors) : null;
 
     this.requestData =
       opts.requestData !== undefined && opts.requestData !== null

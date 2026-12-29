@@ -33,7 +33,7 @@ export interface UseVerifyTransactionProxyOptions extends UseVerifyTransactionOp
    */
   onVerifyRequest?: (
     reference: string,
-    options?: RequestOptions,
+    options?: RequestOptions
   ) => Promise<ApiResponse<TransactionVerificationRecord>>;
 }
 
@@ -49,7 +49,7 @@ function toPaymishError(error: unknown): PaymishError {
       errors: null,
       code: "VERIFY_TRANSACTION_ERROR",
       cause: error,
-    },
+    }
   );
 }
 
@@ -63,7 +63,7 @@ function normalizeStatus(status: unknown): TransactionStatus | undefined {
 
 function mergeRequestOptions(
   baseOptions: RequestOptions | undefined,
-  callOptions: RequestOptions | undefined,
+  callOptions: RequestOptions | undefined
 ): RequestOptions | undefined {
   if (!baseOptions && !callOptions) {
     return undefined;
@@ -80,7 +80,7 @@ function mergeRequestOptions(
 }
 
 export function useVerifyTransaction(
-  hookOptions: UseVerifyTransactionProxyOptions = {},
+  hookOptions: UseVerifyTransactionProxyOptions = {}
 ): UseVerifyTransactionReturn {
   // Ensures the hook is called within PaymishProvider
   usePaymish();
@@ -98,8 +98,7 @@ export function useVerifyTransaction(
   const [status, setStatus] = useState<AsyncStatus>("idle");
   const [isPolling, setIsPolling] = useState(false);
   const [error, setError] = useState<PaymishError | null>(null);
-  const [transaction, setTransaction] =
-    useState<TransactionVerificationRecord | null>(null);
+  const [transaction, setTransaction] = useState<TransactionVerificationRecord | null>(null);
 
   // Track latest request to prevent stale responses from overwriting newer state
   const requestIdRef = useRef(0);
@@ -109,9 +108,7 @@ export function useVerifyTransaction(
     options?: RequestOptions;
     pollCount: number;
   } | null>(null);
-  const lastObservedTxStatusRef = useRef<TransactionStatus | undefined>(
-    undefined,
-  );
+  const lastObservedTxStatusRef = useRef<TransactionStatus | undefined>(undefined);
 
   const terminalSet = useMemo(() => {
     const source =
@@ -138,7 +135,7 @@ export function useVerifyTransaction(
     async (
       reference: string,
       callOptions: RequestOptions | undefined,
-      isPollTick: boolean,
+      isPollTick: boolean
     ): Promise<TransactionVerificationRecord | null> => {
       const trimmedRef = typeof reference === "string" ? reference.trim() : "";
 
@@ -149,7 +146,7 @@ export function useVerifyTransaction(
           {
             errors: null,
             code: "INVALID_REFERENCE",
-          },
+          }
         );
         setError(invalidErr);
         setStatus("error");
@@ -176,14 +173,11 @@ export function useVerifyTransaction(
             {
               errors: null,
               code: "MISSING_PROXY_HANDLER",
-            },
+            }
           );
         }
 
-        const mergedOptions = mergeRequestOptions(
-          defaultRequestOptions,
-          callOptions,
-        );
+        const mergedOptions = mergeRequestOptions(defaultRequestOptions, callOptions);
 
         const response = await onVerifyRequest(trimmedRef, mergedOptions);
 
@@ -191,22 +185,15 @@ export function useVerifyTransaction(
           return null;
         }
 
-        const record = (response.data ??
-          null) as TransactionVerificationRecord | null;
+        const record = (response.data ?? null) as TransactionVerificationRecord | null;
 
         setTransaction(record);
         setError(null);
         setStatus("success");
 
-        const txStatus = normalizeStatus(
-          (record as { status?: unknown } | null)?.status,
-        );
+        const txStatus = normalizeStatus((record as { status?: unknown } | null)?.status);
 
-        if (
-          record &&
-          txStatus &&
-          txStatus !== lastObservedTxStatusRef.current
-        ) {
+        if (record && txStatus && txStatus !== lastObservedTxStatusRef.current) {
           lastObservedTxStatusRef.current = txStatus;
           onStatusChange?.(txStatus, record);
         }
@@ -229,11 +216,7 @@ export function useVerifyTransaction(
           activeSession.pollCount += 1;
           setIsPolling(true);
           timerRef.current = setTimeout(() => {
-            void executeVerify(
-              activeSession.reference,
-              activeSession.options,
-              true,
-            );
+            void executeVerify(activeSession.reference, activeSession.options, true);
           }, pollIntervalMs);
         } else {
           stopPolling();
@@ -263,7 +246,7 @@ export function useVerifyTransaction(
       pollIntervalMs,
       stopPolling,
       terminalSet,
-    ],
+    ]
   );
 
   const verify = useCallback(
@@ -271,13 +254,11 @@ export function useVerifyTransaction(
       const trimmedRef = typeof reference === "string" ? reference.trim() : "";
 
       lastObservedTxStatusRef.current = undefined;
-      activeRef.current = trimmedRef
-        ? { reference: trimmedRef, options, pollCount: 0 }
-        : null;
+      activeRef.current = trimmedRef ? { reference: trimmedRef, options, pollCount: 0 } : null;
 
       return executeVerify(reference, options, false);
     },
-    [executeVerify],
+    [executeVerify]
   );
 
   const reset = useCallback(() => {
@@ -307,6 +288,6 @@ export function useVerifyTransaction(
       stopPolling,
       reset,
     }),
-    [error, isPolling, reset, status, stopPolling, transaction, verify],
+    [error, isPolling, reset, status, stopPolling, transaction, verify]
   );
 }

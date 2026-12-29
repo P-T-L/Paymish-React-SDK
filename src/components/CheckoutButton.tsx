@@ -1,19 +1,13 @@
 // src/components/CheckoutButton.tsx
 import { useCallback } from "react";
-import {
-  useCheckout,
-  type UseCheckoutProxyOptions,
-} from "../hooks/useCheckout.js";
+import { useCheckout, type UseCheckoutProxyOptions } from "../hooks/useCheckout.js";
 import type { InitializeDvaPayload } from "../core/types.js";
 import type { CheckoutButtonProps } from "../types.js";
 
 export interface CheckoutButtonProxyProps
   extends
     CheckoutButtonProps,
-    Pick<
-      UseCheckoutProxyOptions,
-      "onInitializeRequest" | "onInitializeDvaRequest"
-    > {
+    Pick<UseCheckoutProxyOptions, "onInitializeRequest" | "onInitializeDvaRequest"> {
   /** Text displayed on the button while initializing checkout. Defaults to `"Processing..."`. */
   loadingLabel?: string;
 }
@@ -56,15 +50,7 @@ export function CheckoutButton({
     }
 
     void initializeCheckout(payload, requestOptions);
-  }, [
-    disabled,
-    initializeCheckout,
-    initializeDva,
-    isLoading,
-    mode,
-    payload,
-    requestOptions,
-  ]);
+  }, [disabled, initializeCheckout, initializeDva, isLoading, mode, payload, requestOptions]);
 
   const buttonClassName = className
     ? `paymish-checkout-button ${className}`

@@ -40,12 +40,7 @@ export interface InitializedCheckoutData {
 }
 
 export type TransactionStatus =
-  | "success"
-  | "failed"
-  | "pending"
-  | "abandoned"
-  | "reversed"
-  | (string & {});
+  "success" | "failed" | "pending" | "abandoned" | "reversed" | (string & {});
 
 export interface TransactionVerificationRecord {
   id?: EntityId;

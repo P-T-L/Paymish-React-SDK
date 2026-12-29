@@ -11,9 +11,7 @@ export interface PaymishContextValueWithClient extends PaymishContextValue {
   client: HttpClient;
 }
 
-const PaymishContext = createContext<PaymishContextValueWithClient | null>(
-  null,
-);
+const PaymishContext = createContext<PaymishContextValueWithClient | null>(null);
 
 function normalizePublicKey(publicKey: string): string {
   const trimmed = publicKey.trim();
@@ -23,9 +21,7 @@ function normalizePublicKey(publicKey: string): string {
   return trimmed;
 }
 
-function extractClientOptions(
-  config: PaymishProviderConfig,
-): HttpClientOptions {
+function extractClientOptions(config: PaymishProviderConfig): HttpClientOptions {
   const options: HttpClientOptions = {};
 
   if (config.baseUrl !== undefined) {
@@ -44,10 +40,7 @@ function extractClientOptions(
   return options;
 }
 
-export function PaymishProvider({
-  config,
-  children,
-}: PaymishProviderProps): ReactNode {
+export function PaymishProvider({ config, children }: PaymishProviderProps): ReactNode {
   const {
     publicKey,
     environment = "test",
@@ -79,15 +72,7 @@ export function PaymishProvider({
       clientOptions,
       client,
     };
-  }, [
-    publicKey,
-    environment,
-    defaultCurrency,
-    baseUrl,
-    timeout,
-    maxRetries,
-    retryDelayMs,
-  ]);
+  }, [publicKey, environment, defaultCurrency, baseUrl, timeout, maxRetries, retryDelayMs]);
 
   // Starting in React 19, you can render <SomeContext> as a provider.
   // In older versions of React, use <SomeContext.Provider>

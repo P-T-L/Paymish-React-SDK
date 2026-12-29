@@ -4,14 +4,13 @@ import { usePaymish } from "./PaymishProvider.js";
 
 function formatAmount(
   amount: number | string | undefined,
-  currency: string | undefined,
+  currency: string | undefined
 ): string | null {
   if (amount === undefined || amount === null || amount === "") {
     return null;
   }
 
-  const numericAmount =
-    typeof amount === "number" ? amount : Number(String(amount).trim());
+  const numericAmount = typeof amount === "number" ? amount : Number(String(amount).trim());
 
   if (Number.isNaN(numericAmount)) {
     return currency ? `${currency} ${String(amount)}` : String(amount);
@@ -73,9 +72,7 @@ export function DvaDetails({
   className,
 }: DvaDetailsProps) {
   const { defaultCurrency } = usePaymish();
-  const [copiedField, setCopiedField] = useState<
-    "accountNumber" | "reference" | null
-  >(null);
+  const [copiedField, setCopiedField] = useState<"accountNumber" | "reference" | null>(null);
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -103,18 +100,15 @@ export function DvaDetails({
         ? String(data.account_number)
         : undefined;
 
-  const accountName =
-    typeof data.account_name === "string" ? data.account_name : undefined;
+  const accountName = typeof data.account_name === "string" ? data.account_name : undefined;
 
-  const bankName =
-    typeof data.bank_name === "string" ? data.bank_name : undefined;
+  const bankName = typeof data.bank_name === "string" ? data.bank_name : undefined;
 
-  const reference =
-    typeof data.reference === "string" ? data.reference : undefined;
+  const reference = typeof data.reference === "string" ? data.reference : undefined;
 
   const formattedAmount = formatAmount(
     data.amount as number | string | undefined,
-    (data as { currency?: string }).currency ?? defaultCurrency,
+    (data as { currency?: string }).currency ?? defaultCurrency
   );
 
   const handleCopyAccountNumber = useCallback(async () => {
@@ -140,20 +134,13 @@ export function DvaDetails({
     onVerifyClick?.(reference);
   }, [onVerifyClick, reference]);
 
-  const rootClassName = className
-    ? `paymish-dva-details ${className}`
-    : "paymish-dva-details";
+  const rootClassName = className ? `paymish-dva-details ${className}` : "paymish-dva-details";
 
   return (
-    <section
-      className={rootClassName}
-      aria-label="Dynamic virtual account transfer details"
-    >
+    <section className={rootClassName} aria-label="Dynamic virtual account transfer details">
       <header className="paymish-dva-details__header">
         <h3 className="paymish-dva-details__title">Bank Transfer Details</h3>
-        {formattedAmount && (
-          <p className="paymish-dva-details__amount">{formattedAmount}</p>
-        )}
+        {formattedAmount && <p className="paymish-dva-details__amount">{formattedAmount}</p>}
       </header>
 
       <dl className="paymish-dva-details__list">
