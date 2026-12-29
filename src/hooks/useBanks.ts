@@ -1,4 +1,3 @@
-// src/hooks/useBanks.ts
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePaymish } from "../components/PaymishProvider.js";
 import type { RequestOptions } from "../core/client.js";
@@ -80,8 +79,8 @@ export function useBanks(hookOptions: UseBanksProxyOptions = {}): UseBanksReturn
   // Track latest request so stale responses don't overwrite newer state
   const requestIdRef = useRef(0);
 
-  const refresh = useCallback(
-    async (callOptions?: RequestOptions): Promise<BankItem[]> => {
+  const executeFetch = useCallback(
+    async (callOptions?: RequestOptions, isCancelled?: () => boolean): Promise<BankItem[]> => {
       const currentRequestId = ++requestIdRef.current;
 
       setStatus("loading");
@@ -103,7 +102,7 @@ export function useBanks(hookOptions: UseBanksProxyOptions = {}): UseBanksReturn
 
         const response = await onFetchBanksRequest(mergedOptions);
 
-        if (currentRequestId !== requestIdRef.current) {
+        if (currentRequestId !== requestIdRef.current || isCancelled?.()) {
           return [];
         }
 
@@ -114,7 +113,7 @@ export function useBanks(hookOptions: UseBanksProxyOptions = {}): UseBanksReturn
 
         return data;
       } catch (err) {
-        if (currentRequestId !== requestIdRef.current) {
+        if (currentRequestId !== requestIdRef.current || isCancelled?.()) {
           return [];
         }
 
@@ -128,11 +127,28 @@ export function useBanks(hookOptions: UseBanksProxyOptions = {}): UseBanksReturn
     [defaultRequestOptions, onError, onFetchBanksRequest, onSuccess]
   );
 
+  const refresh = useCallback(
+    (callOptions?: RequestOptions): Promise<BankItem[]> => executeFetch(callOptions),
+    [executeFetch]
+  );
+
   useEffect(() => {
-    if (autoFetch && onFetchBanksRequest) {
-      void refresh();
+    if (!autoFetch || !onFetchBanksRequest) {
+      return;
     }
-  }, [autoFetch, onFetchBanksRequest, refresh]);
+
+    let cancelled = false;
+    const isCancelled = () => cancelled;
+
+    const timerId = window.setTimeout(() => {
+      void executeFetch(undefined, isCancelled);
+    }, 0);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
+  }, [autoFetch, executeFetch, onFetchBanksRequest]);
 
   return useMemo<UseBanksReturn>(
     () => ({

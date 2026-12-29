@@ -1,4 +1,3 @@
-// src/hooks/useVerifyTransaction.ts
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePaymish } from "../components/PaymishProvider.js";
 import type { RequestOptions } from "../core/client.js";
@@ -109,6 +108,14 @@ export function useVerifyTransaction(
     pollCount: number;
   } | null>(null);
   const lastObservedTxStatusRef = useRef<TransactionStatus | undefined>(undefined);
+  const executeVerifyRef = useRef<
+    | ((
+        reference: string,
+        callOptions: RequestOptions | undefined,
+        isPollTick: boolean
+      ) => Promise<TransactionVerificationRecord | null>)
+    | null
+  >(null);
 
   const terminalSet = useMemo(() => {
     const source =
@@ -216,7 +223,7 @@ export function useVerifyTransaction(
           activeSession.pollCount += 1;
           setIsPolling(true);
           timerRef.current = setTimeout(() => {
-            void executeVerify(activeSession.reference, activeSession.options, true);
+            void executeVerifyRef.current?.(activeSession.reference, activeSession.options, true);
           }, pollIntervalMs);
         } else {
           stopPolling();
@@ -248,6 +255,10 @@ export function useVerifyTransaction(
       terminalSet,
     ]
   );
+
+  useEffect(() => {
+    executeVerifyRef.current = executeVerify;
+  }, [executeVerify]);
 
   const verify = useCallback(
     (reference: string, options?: RequestOptions) => {

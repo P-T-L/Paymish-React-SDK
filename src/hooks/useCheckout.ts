@@ -1,4 +1,3 @@
-// src/hooks/useCheckout.ts
 import { useCallback, useMemo, useRef, useState } from "react";
 import { usePaymish } from "../components/PaymishProvider.js";
 import type { RequestOptions } from "../core/client.js";
