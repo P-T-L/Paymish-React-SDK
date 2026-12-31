@@ -1,6 +1,6 @@
 {
   "name": "paymish-react",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Official React 19 SDK for Paymish (proxy-only)",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -31,6 +31,7 @@
   },
   "scripts": {
     "build": "tsup src/index.ts --format cjs,esm --dts --clean",
+    "prepare": "npm run build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "eslint .",

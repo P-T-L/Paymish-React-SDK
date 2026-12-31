@@ -1,5 +1,7 @@
 import { PaymishError } from "./errors.js";
 
+const SAFE_TO_RETRY = new Set(["GET", "HEAD"]);
+
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | (string & {});
 
 export interface RequestOptions {
@@ -19,6 +21,7 @@ export interface HttpClientOptions {
 export interface ApiResponsePayload {
   status?: string;
   message?: string;
+  error?: unknown;
   data?: unknown;
   errors?: unknown;
   requestId?: string;
@@ -109,8 +112,8 @@ export class HttpClient {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  private async _waitForRetry(attempt: number): Promise<boolean> {
-    if (attempt > this.maxRetries) {
+  private async _waitForRetry(attempt: number, maxRetries: number): Promise<boolean> {
+    if (attempt > maxRetries) {
       return false;
     }
     const delay = this.retryDelayMs * Math.pow(2, attempt - 1);
@@ -162,9 +165,12 @@ export class HttpClient {
       finalHeaders["Idempotency-Key"] = idempotencyKey;
     }
 
+    // Only reads are retried. A 5xx or a timeout does not say whether the server
+    // acted on the request, so sending a transfer or payment again could pay twice.
+    const maxRetries = SAFE_TO_RETRY.has(method.toUpperCase()) ? this.maxRetries : 0;
     let attempt = 0;
 
-    while (attempt <= this.maxRetries) {
+    while (attempt <= maxRetries) {
       attempt++;
 
       const { signal, cleanup } = createTimeoutSignal(timeoutMs);
@@ -197,7 +203,7 @@ export class HttpClient {
           try {
             data = rawText ? (JSON.parse(rawText) as ApiResponsePayload) : {};
           } catch (parseError) {
-            if (response.status >= 500 && (await this._waitForRetry(attempt))) {
+            if (response.status >= 500 && (await this._waitForRetry(attempt, maxRetries))) {
               continue;
             }
 
@@ -219,7 +225,7 @@ export class HttpClient {
         } else {
           const rawText = await response.text();
 
-          if (response.status >= 500 && (await this._waitForRetry(attempt))) {
+          if (response.status >= 500 && (await this._waitForRetry(attempt, maxRetries))) {
             continue;
           }
 
@@ -235,7 +241,7 @@ export class HttpClient {
           );
         }
 
-        if (response.status >= 500 && (await this._waitForRetry(attempt))) {
+        if (response.status >= 500 && (await this._waitForRetry(attempt, maxRetries))) {
           continue;
         }
 
@@ -251,7 +257,9 @@ export class HttpClient {
           throw new PaymishError(
             typeof data.message === "string"
               ? data.message
-              : "An error occurred during the request",
+              : typeof data.error === "string"
+                ? data.error
+                : "An error occurred during the request",
             response.status,
             {
               errors: data.errors ?? null,
@@ -272,7 +280,7 @@ export class HttpClient {
         const isTimeout = err?.name === "TimeoutError" || err?.name === "AbortError";
         const isNetworkError = !isTimeout && error instanceof TypeError;
 
-        if ((isTimeout || isNetworkError) && (await this._waitForRetry(attempt))) {
+        if ((isTimeout || isNetworkError) && (await this._waitForRetry(attempt, maxRetries))) {
           continue;
         }
 
@@ -309,7 +317,7 @@ export class HttpClient {
       }
     }
 
-    throw new PaymishError(`Request failed after ${this.maxRetries + 1} attempts`, 500, {
+    throw new PaymishError(`Request failed after ${maxRetries + 1} attempts`, 500, {
       errors: null,
       requestData: body,
       code: "MAX_RETRIES_EXCEEDED",

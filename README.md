@@ -4,9 +4,7 @@ React SDK for **Paymish**, built with TypeScript (`NodeNext`) and a **proxy-only
 
 All operations that require a Paymish secret key (`sk_*`)—initializing checkouts, initializing Dynamic Virtual Accounts (DVAs), verifying transactions, and listing banks—are delegated to proxy callbacks you provide so secret keys never enter browser bundles.
 
-**Official Developer API docs:** https://docs.paymish.com/
-
-**Official Swagger API docs:** https://api.paymish.com/api/user-service/external/v1/docs/
+**Documentation:** https://docs.paymish.com
 
 ## Security Model (Proxy-Only)
 
@@ -21,7 +19,7 @@ All operations that require a Paymish secret key (`sk_*`)—initializing checkou
 - **Module format:** ESM (`"type": "module"`, `NodeNext` imports)
 
 ```bash
-npm install paymish-react
+npm install github:P-T-L/Paymish-React-SDK
 ```
 
 ## Quick Start
@@ -29,11 +27,18 @@ npm install paymish-react
 ### 1. Wrap your app in `PaymishProvider`
 
 ```tsx
+import type { ReactNode } from "react";
 import { PaymishProvider } from "paymish-react";
 
-export function App({ children }: { children: React.ReactNode }) {
+export function App({ children }: { children: ReactNode }) {
   return (
-    <PaymishProvider "NGN", "test", config="{{" defaultCurrency: environment: import.meta.env.VITE_PAYMISH_PUBLIC_KEY, publicKey: }}>
+    <PaymishProvider
+      config={{
+        publicKey: import.meta.env.VITE_PAYMISH_PUBLIC_KEY,
+        environment: "test",
+        defaultCurrency: "NGN",
+      }}
+    >
       {children}
     </PaymishProvider>
   );
@@ -42,43 +47,39 @@ export function App({ children }: { children: React.ReactNode }) {
 
 ### 2. Initialize checkout with `CheckoutButton`
 
+Your backend decides the amount. The button only says which order is being paid for.
+
 ```tsx
-import {
-  CheckoutButton,
-  type ApiResponse,
-  type InitializedCheckoutData,
-} from "paymish-react";
+import { CheckoutButton, type ApiResponse, type InitializedCheckoutData } from "paymish-react";
 
-async function initializeOnBackend(
-  payload: Parameters<
-    NonNullable<
-      React.ComponentProps<typeof CheckoutButton>["onInitializeRequest"]
-    >
-  >[0],
-): Promise<ApiResponse<InitializedCheckoutData>> {
-  const res = await fetch("/api/paymish/checkout/initialize", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-
-  if (!res.ok) {
-    throw new Error(`Checkout init failed (${res.status})`);
+export function PayButton({
+  orderId,
+  email,
+  amount,
+}: {
+  orderId: string;
+  email: string;
+  amount: number;
+}) {
+  async function startOnBackend(): Promise<ApiResponse<InitializedCheckoutData>> {
+    const res = await fetch("/api/paymish/checkout/initialize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderId, email }),
+    });
+    if (!res.ok) throw new Error(`Checkout init failed (${res.status})`);
+    return res.json();
   }
 
-  return res.json();
-}
-
-export function PayButton({ email, amount }: { email: string; amount: number }) {
   return (
-    <CheckoutButton amount email, label="Pay now" loadingLabel="Processing..." mode="redirect" onInitializeRequest="{initializeOnBackend}" onInitialized="{(data)" payload="{{" }}> {
-        if (data.authorization_url) {
-          window.location.assign(data.authorization_url);
-        }
+    <CheckoutButton
+      payload={{ email, amount }}
+      label="Pay now"
+      onInitializeRequest={startOnBackend}
+      onInitialized={(data) => {
+        if (data.authorization_url) window.location.assign(data.authorization_url);
       }}
-      onError={(err) => {
-        console.error(err.code, err.message);
-      }}
+      onError={(err) => console.error(err.code, err.message)}
     />
   );
 }
@@ -95,14 +96,8 @@ import {
   type InitializedCheckoutData,
 } from "paymish-react";
 
-export function BankTransferCheckout({
-  email,
-  amount,
-}: {
-  email: string;
-  amount: number;
-}) {
-  const [dvaData, setDvaData] = useState<InitializedCheckoutData null |>(null);
+export function BankTransferCheckout({ email, amount }: { email: string; amount: number }) {
+  const [dvaData, setDvaData] = useState<InitializedCheckoutData | null>(null);
 
   const checkout = useCheckout({
     mode: "dva",
@@ -121,12 +116,12 @@ export function BankTransferCheckout({
     pollIntervalMs: 5000,
     maxPolls: 24,
     onVerifyRequest: async (reference) => {
-      const res = await fetch(
-        `/api/paymish/transactions/${encodeURIComponent(reference)}/verify`
-      );
+      const res = await fetch(`/api/paymish/transactions/${encodeURIComponent(reference)}/verify`);
       return res.json();
     },
-    onStatusChange: (status, record) => { console.log("Transaction status:", status, record.reference); },
+    onStatusChange: (status, record) => {
+      console.log("Transaction status:", status, record.reference);
+    },
   });
   return (
     <div>
@@ -139,90 +134,84 @@ export function BankTransferCheckout({
       </button>
       {dvaData && (
         <DvaDetails
-            data={dvaData}
-            onVerifyClick={(reference) => {
+          data={dvaData}
+          onVerifyClick={(reference) => {
             void verification.verify(reference);
-            }}
+          }}
         />
       )}
       {verification.isPolling && <p>Checking for transfer confirmation...</p>}
-      {verification.transaction && (
-        <p>Status: {verification.transaction.status}</p>
-      )}
+      {verification.transaction && <p>Status: {verification.transaction.status}</p>}
     </div>
   );
 }
 ```
 
-## Backend Proxy Example (Express + Node.js + Paymish TypeScript SDK)
+## Backend routes (Express and the Paymish TypeScript SDK)
 
-Mount these routes on your server so `PAYMISH_SECRET_KEY` stays in server environment variables. Because `HttpClient` in the TypeScript SDK does not inject auth headers automatically, pass your auth header via `RequestOptions.headers` (confirm with your backend/API gateway whether it expects `Authorization: Bearer ...` or another scheme such as `x-api-key`).
+Your secret key stays here. Look up the price of the order on the server: never charge an amount the browser sent.
+
+```bash
+npm install github:P-T-L/Paymish-Typescript-SDK
+```
 
 ```ts
 import express from "express";
 import { Paymish } from "paymish-typescript-sdk";
-const router = express.Router();
-const authHeaders = {
-  Authorization: `Bearer ${process.env.PAYMISH_SECRET_KEY!}`,
-};
+import { findOrder } from "./orders.js"; // your own code
 
-const paymish = new Paymish({
-  baseUrl: process.env.PAYMISH_BASE_URL ?? "[https://api.paymish.com](https://api.paymish.com)",
-  timeout: 10000,
-  maxRetries: 3,
-  retryDelayMs: 500,
-});
+const router = express.Router();
+router.use(express.json());
+
+const paymish = new Paymish({ secretKey: process.env.PAYMISH_SECRET_KEY! });
 
 router.post("/api/paymish/checkout/initialize", async (req, res) => {
   try {
-    const { email, amount, currency, reference, metadata } = req.body ?? {};
-    const result = await paymish.initializeCheckout.initializeTransaction(
-      { email, amount, currency, reference, metadata },
-      { headers: authHeaders }
-    );
-    res.status(200).json(result);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to initialize checkout";
-    res.status(502).json({ status: "error", message });
+    const order = await findOrder(req.body.orderId);
+    const result = await paymish.initializeCheckout.initializeTransaction({
+      email: order.email,
+      amount: order.total, // naira
+      reference: order.reference,
+      callback_url: "https://yourshop.com/paid",
+    });
+    res.json(result);
+  } catch {
+    res.status(502).json({ error: "We could not start this payment" });
   }
 });
 
 router.post("/api/paymish/checkout/dva", async (req, res) => {
   try {
-    const { email, amount, currency, reference, metadata } = req.body ?? {};
-    const result = await paymish.initializeCheckout.initializeDva(
-      { email, amount, currency, reference, metadata },
-      { headers: authHeaders }
-    );
-    res.status(200).json(result);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to initialize DVA";
-    res.status(502).json({ status: "error", message });
+    const order = await findOrder(req.body.orderId);
+    const result = await paymish.initializeCheckout.initializeDva({
+      email: order.email,
+      amount: order.total,
+      reference: order.reference,
+    });
+    res.json(result);
+  } catch {
+    res.status(502).json({ error: "We could not create the account number" });
   }
 });
 
 router.get("/api/paymish/transactions/:reference/verify", async (req, res) => {
   try {
-    const result = await paymish.transactions.verifyTransaction(req.params.reference, {
-      headers: authHeaders,
+    const { data } = await paymish.transactions.verifyTransaction(req.params.reference);
+    // Send back only what the page needs, not the whole transaction
+    res.json({
+      status: "success",
+      data: { reference: req.params.reference, status: data?.status },
     });
-    res.status(200).json(result);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to verify transaction";
-    res.status(502).json({ status: "error", message });
+  } catch {
+    res.status(502).json({ error: "We could not check this payment" });
   }
 });
 
-router.get("/api/paymish/banks", async (req, res) => {
+router.get("/api/paymish/banks", async (_req, res) => {
   try {
-    const isLive = typeof req.query.isLive === "string" ? req.query.isLive : undefined;
-    const result = await paymish.transaction.getBankList(isLive !== undefined ? { isLive } : {}, {
-      headers: authHeaders,
-    });
-    res.status(200).json(result);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to fetch banks";
-    res.status(502).json({ status: "error", message });
+    res.json(await paymish.banks.list());
+  } catch {
+    res.status(502).json({ error: "We could not load the banks" });
   }
 });
 
@@ -233,7 +222,7 @@ export default router;
 
 ### Provider & Context
 
-- **`PaymishProvider({ config, children })`** — Validates a non-empty `publicKey` (trimmed), defaults `environment` to `"test"`, creates an internal `HttpClient` (`baseUrl` defaults to `"https://api.paymish.com"`, `timeout` `10000`, `maxRetries` `3`, `retryDelayMs` `500`), and provides context via React 19 `<PaymishContext value={value}>`.
+- **`PaymishProvider({ config, children })`** — Validates a non-empty `publicKey` (trimmed), defaults `environment` to `"test"`, creates an internal `HttpClient` (`baseUrl` defaults to `"https://api.paymish.com"`, `timeout` `10000`, `maxRetries` `3` for `GET` requests only, `retryDelayMs` `500`), and provides context via React 19 `<PaymishContext value={value}>`.
 - **`usePaymish()`** — Returns `{ publicKey, environment, defaultCurrency, clientOptions, client }`. Throws if called outside `PaymishProvider`.
 
 ### Hooks
@@ -265,7 +254,3 @@ export default router;
 ## License
 
 This project is licensed under the [ISC](https://www.isc.org/) License.
-
-```
-
-```
